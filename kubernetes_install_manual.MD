@@ -1,12 +1,13 @@
+## ✅ Updated Version (with containerd installation added)
 
-## 🖥️ **STEP-BY-STEP: MASTER NODE COMMANDS**
+### 🖥️ **STEP-BY-STEP: MASTER NODE COMMANDS**
 
 Run the following **only on the master node**:
 
 ```bash
 # 1. Update and upgrade packages
 sudo apt update
-sudo apt upgrade
+sudo apt upgrade -y
 
 # 2. Disable swap
 sudo swapoff -a
@@ -29,26 +30,39 @@ EOF
 
 sudo sysctl --system
 
-# 4. Install required packages
-sudo apt-get update
+# 4. Install containerd runtime
+sudo apt update
+sudo apt install -y containerd
+
+# 5. Configure containerd
+sudo mkdir -p /etc/containerd
+sudo containerd config default | sudo tee /etc/containerd/config.toml
+
+# Edit SystemdCgroup setting
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+
+# Restart and enable containerd
+sudo systemctl restart containerd
+sudo systemctl enable containerd
+sudo systemctl status containerd
+
+# 6. Install required packages
 sudo apt-get install -y apt-transport-https ca-certificates curl gpg
 
-# 5. Add Kubernetes repo
+# 7. Add Kubernetes repository
 sudo mkdir -p /etc/apt/keyrings/
 curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
 echo 'deb [signed-by=/etc/apt/keyrings/kubernetes-apt-keyring.gpg] https://pkgs.k8s.io/core:/stable:/v1.28/deb/ /' | sudo tee /etc/apt/sources.list.d/kubernetes.list
 
 sudo apt-get update
 
-# 6. Install Kubernetes components
+# 8. Install Kubernetes components
 sudo apt-get install -y kubelet kubeadm kubectl
 sudo apt-mark hold kubelet kubeadm kubectl
 
-# 7. Initialize the cluster
+# 9. Initialize the cluster
 sudo kubeadm init
 ```
-
-Once the cluster initialization is successful, you’ll get a `kubeadm join` command — **copy that**, it’s used for the worker nodes.
 
 ---
 
@@ -64,8 +78,6 @@ sudo chown $(id -u):$(id -g) $HOME/.kube/config
 
 ### 🕸️ Add network plugin (Calico)
 
-Run this **only on the master node**:
-
 ```bash
 kubectl apply -f https://docs.projectcalico.org/manifests/calico.yaml
 ```
@@ -79,7 +91,7 @@ Run these **on each worker node**:
 ```bash
 # 1. Update and upgrade packages
 sudo apt update
-sudo apt upgrade
+sudo apt upgrade -y
 
 # 2. Disable swap
 sudo swapoff -a
@@ -102,8 +114,16 @@ EOF
 
 sudo sysctl --system
 
-# 4. Install Kubernetes packages
-sudo apt-get update
+# 4. Install containerd runtime
+sudo apt install -y containerd
+sudo mkdir -p /etc/containerd
+sudo containerd config default | sudo tee /etc/containerd/config.toml
+sudo sed -i 's/SystemdCgroup = false/SystemdCgroup = true/' /etc/containerd/config.toml
+sudo systemctl restart containerd
+sudo systemctl enable containerd
+sudo systemctl status containerd
+
+# 5. Install Kubernetes packages
 sudo apt-get install -y apt-transport-https ca-certificates curl gpg
 sudo mkdir -p /etc/apt/keyrings/
 curl -fsSL https://pkgs.k8s.io/core:/stable:/v1.28/deb/Release.key | sudo gpg --dearmor -o /etc/apt/keyrings/kubernetes-apt-keyring.gpg
@@ -118,7 +138,7 @@ sudo apt-mark hold kubelet kubeadm kubectl
 
 ### 🔗 Join the worker to the master cluster
 
-Use the **join command** shown on the master after initialization, like this:
+Use the `kubeadm join` command printed on your master:
 
 ```bash
 sudo kubeadm join 192.168.0.118:6443 --token tn8mqr.4j3e48qwt088i6sh \
@@ -135,4 +155,5 @@ Run this on **both master and worker nodes**:
 sudo systemctl enable --now kubelet
 ```
 
+---
 
